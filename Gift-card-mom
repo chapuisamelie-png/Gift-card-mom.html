@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎁 Carte à Gratter</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --gold: #c9a84c; --gold-light: #f0d080; --gold-dark: #8a6820;
+      --bg: #0f0c07; --text: #f5ead0; --muted: #9a8860;
+    }
+    body {
+      min-height: 100vh; background: var(--bg); color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 40px 20px;
+    }
+    body::after {
+      content: ''; position: fixed; top: -20%; left: 50%; transform: translateX(-50%);
+      width: 700px; height: 500px;
+      background: radial-gradient(ellipse, rgba(201,168,76,0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .wrap { position: relative; z-index: 1; width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
+
+    /* UPLOAD */
+    #uploadZone { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+    .brand {
+      font-family: 'Playfair Display', serif; font-size: 2.2rem; text-align: center;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-dark));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .upload-box {
+      width: 100%; border: 2px dashed rgba(201,168,76,0.35); border-radius: 16px;
+      padding: 48px 24px; text-align: center; cursor: pointer;
+      transition: all 0.2s; background: rgba(201,168,76,0.03); position: relative;
+    }
+    .upload-box:hover, .upload-box.drag { border-color: var(--gold); background: rgba(201,168,76,0.07); }
+    .upload-box input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .upload-icon { font-size: 3rem; margin-bottom: 12px; }
+    .upload-box p { color: var(--muted); font-size: 0.95rem; line-height: 1.6; }
+    .upload-box strong { color: var(--gold); }
+
+    /* CARD */
+    #cardZone { width: 100%; display: none; flex-direction: column; align-items: center; gap: 16px; animation: fadeUp 0.5s ease both; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .hint { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+    .hint::before, .hint::after { content: ''; width: 36px; height: 1px; background: var(--muted); opacity: 0.4; }
+
+    .scratch-container {
+      position: relative; width: 100%; border-radius: 18px; overflow: hidden;
+      box-shadow: 0 0 60px rgba(201,168,76,0.15), 0 8px 32px rgba(0,0,0,0.7);
+      cursor: crosshair;
+    }
+    #giftImage { display: block; width: 100%; height: auto; border-radius: 18px; user-select: none; pointer-events: none; }
+    #scratchCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 18px; touch-action: none; }
+
+    .progress-bar { width: 100%; height: 3px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold-dark), var(--gold-light)); border-radius: 4px; transition: width 0.1s; }
+    .progress-label { font-size: 0.78rem; color: var(--muted); letter-spacing: 0.07em; text-align: center; }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn-outline {
+      background: transparent; border: 1px solid rgba(201,168,76,0.35); border-radius: 8px;
+      color: var(--gold); cursor: pointer; font-family: 'DM Sans', sans-serif;
+      font-size: 0.82rem; letter-spacing: 0.08em; padding: 8px 18px; text-transform: uppercase; transition: all 0.2s;
+    }
+    .btn-outline:hover { background: rgba(201,168,76,0.1); border-color: var(--gold); }
+
+    .confetti-container { position: fixed; inset: 0; pointer-events: none; z-index: 999; overflow: hidden; }
+    .cp { position: absolute; border-radius: 2px; animation: fall linear forwards; }
+    @keyframes fall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 1; } 100% { transform: translateY(105vh) rotate(720deg); opacity: 0; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="uploadZone">
+    <div class="brand">✦ Carte à Gratter ✦</div>
+    <div class="upload-box" id="dropZone">
+      <input type="file" accept="image/*" id="fileInput" />
+      <div class="upload-icon">🖼️</div>
+      <p><strong>Cliquez ou déposez</strong> votre image ici<br/><small>JPEG, PNG, WEBP</small></p>
+    </div>
+  </div>
+
+  <div id="cardZone">
+    <div class="hint">✦ Grattez pour révéler ✦</div>
+    <div class="scratch-container" id="scratchContainer">
+      <img id="giftImage" src="" alt="bon cadeau" />
+      <canvas id="scratchCanvas"></canvas>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-label" id="progressLabel">Grattez la surface…</div>
+    <div class="btn-row">
+      <button class="btn-outline" onclick="resetScratch()">↺ Remettre la couche</button>
+      <button class="btn-outline" onclick="changeImage()">🖼 Changer l'image</button>
+    </div>
+  </div>
+</div>
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+  const fileInput  = document.getElementById('fileInput');
+  const dropZone   = document.getElementById('dropZone');
+  const uploadZone = document.getElementById('uploadZone');
+  const cardZone   = document.getElementById('cardZone');
+  const giftImage  = document.getElementById('giftImage');
+  let isDrawing = false;
+
+  dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) loadImage(f);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadImage(fileInput.files[0]); });
+
+  function loadImage(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      giftImage.src = ev.target.result;
+      giftImage.onload = () => {
+        uploadZone.style.display = 'none';
+        cardZone.style.display   = 'flex';
+        // Attendre que le layout soit calculé avant de mesurer
+        setTimeout(initScratch, 50);
+      };
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function initScratch() {
+    const container = document.getElementById('scratchContainer');
+    const canvas    = document.getElementById('scratchCanvas');
+
+    const W = container.offsetWidth;
+    const H = container.offsetHeight;
+    const DPR = window.devicePixelRatio || 1;
+
+    // Dimensionner le canvas en pixels physiques
+    canvas.width  = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+    canvas.style.opacity = '1';
+    canvas.style.transition = '';
+    canvas.style.pointerEvents = 'auto';
+
+    const ctx = canvas.getContext('2d');
+    // Réinitialiser complètement le contexte
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(DPR, DPR);
+
+    // --- Dessiner la couche dorée ---
+    ctx.globalCompositeOperation = 'source-over';
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0,   '#7a5c18');
+    grad.addColorStop(0.3, '#c9a84c');
+    grad.addColorStop(0.6, '#f0d080');
+    grad.addColorStop(0.8, '#c9a84c');
+    grad.addColorStop(1,   '#7a5c18');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Lignes diagonales subtiles
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let i = -H; i < W + H; i += 18) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H, H); ctx.stroke();
+    }
+
+    // Texte central
+    const fs = Math.max(14, Math.round(W * 0.05));
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.font = `bold ${fs}px "Playfair Display", serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✦ GRATTEZ ICI ✦', W / 2, H / 2);
+
+    // Passer en mode effacement pour le grattage
+    ctx.globalCompositeOperation = 'destination-out';
+
+    document.getElementById('progressFill').style.width = '0%';
+    document.getElementById('progressLabel').textContent = 'Grattez la surface…';
+
+    // Lier les événements directement (pas de clone !)
+    canvas.onmousedown  = e => { isDrawing = true;  doScratch(e); };
+    canvas.onmousemove  = e => { if (isDrawing) doScratch(e); };
+    canvas.onmouseup    = () => isDrawing = false;
+    canvas.onmouseleave = () => isDrawing = false;
+    canvas.ontouchstart = e => { isDrawing = true;  doScratch(e); };
+    canvas.ontouchmove  = e => { if (isDrawing) doScratch(e); };
+    canvas.ontouchend   = () => isDrawing = false;
+  }
+
+  function doScratch(e) {
+    const canvas = document.getElementById('scratchCanvas');
+    const ctx    = canvas.getContext('2d');
+    const DPR    = window.devicePixelRatio || 1;
+    const rect   = canvas.getBoundingClientRect();
+    const src    = e.touches ? e.touches[0] : e;
+    const x = (src.clientX - rect.left)  * DPR;
+    const y = (src.clientY - rect.top)   * DPR;
+    const r = 34 * DPR;
+
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    checkReveal(ctx, canvas);
+  }
+
+  function checkReveal(ctx, canvas) {
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let cleared = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 128) cleared++;
+    const pct = Math.round(cleared / (data.length / 4) * 100);
+
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressLabel').textContent =
+      pct < 30 ? 'Grattez la surface…' :
+      pct < 60 ? 'Continuez, vous y êtes presque !' : '🎉 Révélé !';
+
+    if (pct >= 60) fullyReveal(canvas);
+  }
+
+  function fullyReveal(canvas) {
+    canvas.style.transition    = 'opacity 0.7s ease';
+    canvas.style.opacity       = '0';
+    canvas.style.pointerEvents = 'none';
+    launchConfetti();
+  }
+
+  function resetScratch() { initScratch(); }
+
+  function changeImage() {
+    cardZone.style.display   = 'none';
+    uploadZone.style.display = 'flex';
+    fileInput.value = '';
+    giftImage.src   = '';
+  }
+
+  function launchConfetti() {
+    const colors = ['#f0d080','#c9a84c','#8a6820','#fff8e7','#e8c060'];
+    const box = document.getElementById('confetti');
+    for (let i = 0; i < 90; i++) {
+      const p = document.createElement('div');
+      p.className = 'cp';
+      p.style.cssText = `left:${Math.random()*100}vw;top:-10px;width:${6+Math.random()*6}px;height:${6+Math.random()*6}px;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${1.6+Math.random()*2}s;animation-delay:${Math.random()*0.6}s;`;
+      box.appendChild(p);
+    }
+    setTimeout(() => box.innerHTML = '', 4000);
+  }
+</script>
+</body>
+</html>
